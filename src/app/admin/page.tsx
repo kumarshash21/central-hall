@@ -31,7 +31,7 @@ export default async function Admin() {
           <tbody>
             {tools.map((t) => (
               <tr key={t.id}>
-                <td>{t.icon}</td>
+                <td>{t.image ? <img className="row-img" src={t.image} alt="" loading="lazy" /> : t.icon}</td>
                 <td><b>{t.name}</b><br /><small className="muted">{t.url}</small></td>
                 <td>{t.category_name ?? "—"}</td>
                 <td><span className={`badge ${t.status}`}>{t.status}</span></td>

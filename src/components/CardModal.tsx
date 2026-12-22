@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveCard } from "@/app/actions";
 import type { Tool, Category } from "@/lib/db";
@@ -10,6 +10,19 @@ export default function CardModal({ tool, categories, onClose }: {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  // image preview: a chosen file > the link field > the saved image
+  const [file, setFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [link, setLink] = useState(tool?.image_url ?? "");
+  const [removed, setRemoved] = useState(false);
+  const [filePreview, setFilePreview] = useState("");
+  useEffect(() => {
+    if (!file) return setFilePreview("");
+    const u = URL.createObjectURL(file);
+    setFilePreview(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  const preview = filePreview || (removed ? "" : link.trim() || (tool?.has_upload ? tool.image : ""));
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,6 +44,30 @@ export default function CardModal({ tool, categories, onClose }: {
         <label>Link (URL) *
           <input name="url" required defaultValue={tool?.url} placeholder="https://…" />
         </label>
+        <div className="img-field">
+          <span className="img-preview" aria-hidden>
+            {preview ? <img src={preview} alt="" /> : <span>{tool?.icon ?? "🧰"}</span>}
+          </span>
+          <div className="img-inputs">
+            <span className="img-title">Image <em>optional — shown instead of the emoji</em></span>
+            <div className="img-row">
+              <label className="ghost upload">
+                {file ? "Change file" : "Upload image"}
+                <input ref={fileInput} name="image_file" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"
+                  onChange={(e) => { setFile(e.target.files?.[0] ?? null); setRemoved(false); }} />
+              </label>
+              <input name="image_url" value={link} onChange={(e) => { setLink(e.target.value); setRemoved(false); }}
+                placeholder="…or paste an image link (https://…)" aria-label="Image link" />
+            </div>
+            <span className="img-hint">
+              {file ? file.name : "PNG, JPG, SVG, WebP or GIF · up to 2 MB · square works best"}
+            </span>
+            {(tool?.image || file) && (
+              <label className="check"><input type="checkbox" name="remove_image" checked={removed}
+                onChange={(e) => { setRemoved(e.target.checked); if (e.target.checked) { setFile(null); setLink(""); if (fileInput.current) fileInput.current.value = ""; } }} /> Remove image</label>
+            )}
+          </div>
+        </div>
         <div className="two">
           <label>Icon (emoji)<input name="icon" defaultValue={tool?.icon ?? "🧰"} maxLength={8} /></label>
           <label>Status

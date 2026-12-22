@@ -1,24 +1,26 @@
 import "./globals.css";
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Inter, JetBrains_Mono } from "next/font/google";
+import { Geist, Open_Sans, Roboto_Mono } from "next/font/google";
+import Footer from "@/components/Footer";
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display" });
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
+// GreyOrange brand type: Geist headings, Open Sans body, Roboto Mono labels.
+const display = Geist({ subsets: ["latin"], variable: "--font-display" });
+const sans = Open_Sans({ subsets: ["latin"], variable: "--font-sans" });
+const mono = Roboto_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "Central Hall",
-  description: "All leadership tools, one door.",
+  title: "Support Portal · GreyOrange",
+  description: "Every GreyOrange support tool in one place.",
 };
 
-// Runs before paint so the saved/system theme never flashes.
-const themeScript = `try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=t}catch(e){}`;
+// Runs before paint so the saved theme never flashes. Light (brand) is the default.
+const themeScript = `try{document.documentElement.dataset.theme=localStorage.getItem("theme")||"light"}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+    <html lang="en" data-theme="light" suppressHydrationWarning className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-      <body>{children}</body>
+      <body>{children}<Footer /></body>
     </html>
   );
 }

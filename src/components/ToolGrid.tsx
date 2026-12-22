@@ -4,15 +4,21 @@ import { useRouter } from "next/navigation";
 import type { Tool, Category } from "@/lib/db";
 import { deleteTool } from "@/app/actions";
 import CardModal from "./CardModal";
+import { Bot } from "./Robots";
 
+// Cards styled after greyorange.com/insights/resource-library: image on top, bold title, outline call-to-action.
+
+// Category tints drawn from the GreyOrange palette (orange, teal, amber, steel blue…).
+const BRAND_HUES = [31, 178, 20, 205, 42, 165];
 function hue(name?: string | null) {
-  if (!name) return 160;
+  if (!name) return BRAND_HUES[0];
   let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  return BRAND_HUES[h % BRAND_HUES.length];
 }
 
-export default function ToolGrid({ tools, categories, admin = false, allCategories = [], title = "All tools" }: {
+
+export default function ToolGrid({ tools, categories, admin = false, allCategories = [], title = "Support Tools" }: {
   title?: string; tools: Tool[]; categories: string[]; admin?: boolean; allCategories?: Category[];
 }) {
   const router = useRouter();
@@ -26,24 +32,26 @@ export default function ToolGrid({ tools, categories, admin = false, allCategori
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); searchRef.current?.focus(); }
     };
+    // the header's search button asks the grid to focus its search box
+    const onFocus = () => { searchRef.current?.focus(); searchRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("focus-tool-search", onFocus);
+    if (location.hash === "#search") onFocus();
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("focus-tool-search", onFocus); };
   }, []);
-
-  function spot(e: React.PointerEvent<HTMLElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
-  }
 
   const list = useMemo(() => {
     const t = text.toLowerCase();
     return tools.filter(
       (x) =>
         (cat === "All" || x.category_name === cat) &&
-        (!t || `${x.name} ${x.description}`.toLowerCase().includes(t)),
+        (!t || `${x.name} ${x.description} ${x.category_name ?? ""}`.toLowerCase().includes(t)),
     );
   }, [tools, text, cat]);
+
+  const count = (c: string) => (c === "All" ? tools.length : tools.filter((x) => x.category_name === c).length);
+  const clearAll = () => { setText(""); setCat("All"); };
+  const filtered = text || cat !== "All";
 
   function remove(t: Tool) {
     if (confirm(`Delete "${t.name}"?`)) start(async () => { await deleteTool(t.id); router.refresh(); });
@@ -53,10 +61,10 @@ export default function ToolGrid({ tools, categories, admin = false, allCategori
     <>
       <div className="toolbar">
         <div className="toolbar-h">
-          <h2>{title}</h2>
+          <h1>{title}</h1>
           <div className="search">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input ref={searchRef} placeholder="Search tools" aria-label="Search tools" value={text} onChange={(e) => setText(e.target.value)} />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input id="search" ref={searchRef} placeholder="Search tools" aria-label="Search tools" value={text} onChange={(e) => setText(e.target.value)} />
             <kbd>⌘K</kbd>
           </div>
         </div>
@@ -64,35 +72,37 @@ export default function ToolGrid({ tools, categories, admin = false, allCategori
           <div className="chips">
             {["All", ...categories].map((c) => (
               <button key={c} className={c === cat ? "chip on" : "chip"} onClick={() => setCat(c)}>
-                {c}<small>{c === "All" ? tools.length : tools.filter((x) => x.category_name === c).length}</small>
+                {c}<small>{count(c)}</small>
               </button>
             ))}
           </div>
         )}
       </div>
-      {list.length === 0 && !admin && <p className="empty" style={{ display: "block" }}>{text ? "Nothing matches that search." : "No cards here yet."}</p>}
+
+      {list.length === 0 && !admin && (
+        <div className="empty"><Bot className="bob" /><p>{filtered ? "Nothing matches that search." : "No tools here yet."}</p>
+          {filtered && <button className="ghost" onClick={clearAll}>Clear filters</button>}</div>
+      )}
+
       <div className="grid">
         {list.map((t, i) => (
-          <div key={t.id} className={`cardwrap ${t.featured ? "xl" : ""}`} style={{ "--i": i } as React.CSSProperties}>
-            <a className="card" onPointerMove={spot} style={{ "--h": hue(t.category_name) } as React.CSSProperties}
-              href={`/go/${t.id}`}>
-              <span className="ghosticon" aria-hidden>{t.icon}</span>
-              <div className="card-top">
-                <span className="icon">{t.icon}</span>
+          <div key={t.id} className="cardwrap" style={{ "--i": i } as React.CSSProperties}>
+            <a className="card" href={`/go/${t.id}`} style={{ "--h": hue(t.category_name) } as React.CSSProperties}>
+              <div className={`card-media${t.image ? " has-img" : ""}`}>
+                {t.image ? <img src={t.image} alt="" loading="lazy" /> : <span className="media-emoji" aria-hidden>{t.icon}</span>}
+                {t.featured && <span className="media-tag">Featured</span>}
                 <span className={`badge ${t.status}`}>{t.status}</span>
               </div>
               <div className="card-body">
-                <h3>{t.name}{t.featured && (
-                  <svg className="star" viewBox="0 0 24 24" fill="currentColor" aria-label="Featured"><path d="m12 2 2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z" /></svg>
-                )}</h3>
+                {t.category_name && <span className="card-cat">{t.category_name}</span>}
+                <h3>{t.name}</h3>
                 <p>{t.description}</p>
-                {t.featured && t.access_note && <div className="note">Access · {t.access_note}</div>}
+                {t.access_note && <div className="note">Access · {t.access_note}</div>}
               </div>
               <div className="card-foot">
-                <div className="meta">
-                  {t.category_name && <span className="tag">{t.category_name}</span>}
-                </div>
-                <span className="go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
+                <span className="cta">Open tool
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
               </div>
             </a>
             {admin && (

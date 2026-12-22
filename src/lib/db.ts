@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS tools (
 );
 ALTER TABLE tools ADD COLUMN IF NOT EXISTS parent_id INT REFERENCES tools(id) ON DELETE CASCADE;
 ALTER TABLE tools ADD COLUMN IF NOT EXISTS is_group BOOLEAN NOT NULL DEFAULT FALSE;
+-- Optional card image: either an external link (image_url) or an uploaded file (image_data + image_type).
+ALTER TABLE tools ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE tools ADD COLUMN IF NOT EXISTS image_data BYTEA;
+ALTER TABLE tools ADD COLUMN IF NOT EXISTS image_type TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS audit_log (
   id SERIAL PRIMARY KEY,
   action TEXT NOT NULL,
@@ -72,13 +76,18 @@ export async function q<T = any>(text: string, params: unknown[] = []): Promise<
 export type Category = { id: number; name: string; sort_order: number };
 export type Tool = {
   id: number; name: string; description: string; url: string; icon: string;
+  /** What to show instead of the emoji: an uploaded file's /img/ path or an external link; '' for none. */
+  image: string; image_url: string; has_upload: boolean;
   parent_id: number | null; child_count: number; is_group: boolean;
   category_id: number | null; category_name: string | null; owner: string;
   status: "live" | "beta" | "deprecated"; access_note: string;
   featured: boolean; published: boolean; sort_order: number; clicks: number;
 };
 
-export const TOOL_SELECT = `SELECT t.id,t.name,t.description,t.url,t.icon,t.category_id,c.name AS category_name,
+export const TOOL_SELECT = `SELECT t.id,t.name,t.description,t.url,t.icon,t.image_url,(t.image_data IS NOT NULL) AS has_upload,
+  CASE WHEN t.image_data IS NOT NULL THEN '/img/' || t.id || '?v=' || EXTRACT(EPOCH FROM t.updated_at)::bigint
+       ELSE t.image_url END AS image,
+  t.category_id,c.name AS category_name,
   t.owner,t.status,t.access_note,t.featured,t.published,t.sort_order,t.clicks,t.parent_id,t.is_group,
   (SELECT COUNT(*)::int FROM tools k WHERE k.parent_id=t.id AND k.published) AS child_count
   FROM tools t LEFT JOIN categories c ON c.id=t.category_id`;
